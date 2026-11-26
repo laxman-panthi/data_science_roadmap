@@ -1,0 +1,88 @@
+---
+title: "ANLY 565 Assignment 3"
+output:
+  html_document:
+    df_print: paged
+---
+
+```{r, echo=FALSE}
+library(forecast)
+library(fGarch)
+library(tseries)
+library(tidyverse)
+```
+
+# Load data
+```{r}
+temp <- read_csv("temp_monthly.csv")
+co2 <- read_csv("co2_monthly.csv")
+```
+
+# Data Snapshot
+```{r}
+summary(temp)
+summary(co2)
+```
+
+
+# Data Preparation
+```{r}
+# filter the dates by the dates common between the two datasets and summarise to have only one point of data between the
+temp_select <- temp%>%
+  dplyr::filter(Date >= '1958-03-01', Date <= '2016-12-31')%>%
+  group_by(Date)%>%
+  summarise(temp=mean(Mean))
+
+co2_select <- co2%>%
+  dplyr::filter(Date >= '1958-03-01', Date <= '2016-12-31')%>%
+  group_by(Date)%>%
+  summarise(co2=mean(Interpolated))
+
+temp_ts <- ts(temp_select$temp,start=c(1958,3,1),end=c(2016,12,1), frequency = 12)
+co2_ts <- ts(co2_select$co2,start=c(1958,3,1),end=c(2016,12,1), frequency = 12)
+
+climate_ts <- cbind(temp_ts,co2_ts)
+```
+
+# Data Exploration
+
+## Plot the time series
+```{r}
+plot(climate_ts)
+```
+The temperature change shows a weak seasonality whereas the seasonality for the co2 emission is strong.
+
+## Decompose each time series
+The trend shows a multiplicative seasonality for the co2 emission data, we will try to log transform it before 
+```{r}
+co2_ts_log <- log(co2_ts)
+plot(co2_ts_log)
+plot(decompose(co2_ts_log))
+```
+
+
+## How to find relationship between variables
+```{r}
+climattechange.lm <- lm(temp_ts~co2_ts_log)
+summary(climattechange.lm)
+```
+
+```{r}
+climattechange.lm.resid <- climattechange.lm$residuals
+plot(climattechange.lm.resid)
+```
+
+The residuals are fairly distributed signifying the linear model is good to explain the relationship between the data. Also, the 
+```{r}
+adf.test(co2_ts)
+adf.test(temp_ts)
+```
+The co2 emission is stationary. The temperature change contains unit root.
+
+```{r}
+acf(climattechange.lm.resid)
+pacf(climattechange.lm.resid)
+```
+The auto correlation function shows the model is doing significantly well in the first few observations.
+
+

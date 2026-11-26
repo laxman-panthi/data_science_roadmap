@@ -1,0 +1,317 @@
+---
+title: "ANLY 565 Assignment 1"
+output: html_notebook
+---
+
+# ANLY 565 Time Series and Forecasting 
+# Practical Assingment #1 
+
+```{r}
+library(tidyverse)
+library(dplyr)
+library(readxl)
+library(zoo)
+library(seas)
+library(forecast)
+
+#1  Check you working directory
+getwd()
+
+#2  Set your working directory to "ANLY 565/RScript"
+```
+
+
+
+```{r}
+#3  Download goy data set posted on Canvas and lable it 
+#   goy. This data set reperesnets daily prices of gold,
+#   oil, and the price of 1 US dollar in terms of Japanese yen.
+#   Set the first column in each data set to the date format 
+#   and the remaining columns in numerical format.
+
+goy <- read_csv("goy.csv", show_col_types = FALSE)
+
+goy$observation_date <- as.Date(goy$observation_date)
+goy$gold <- as.numeric(goy$gold)
+goy$oil <- as.numeric(goy$oil)
+goy$yen <- as.numeric(goy$yen)
+
+str(goy)
+```
+
+
+
+```{r}
+#4  Create a new data set called "goycc" that contains all complete cases of goy data.
+#   Utilize complete.cases function.
+
+goycc <- goy[complete.cases(goy), ]
+summary(goycc)
+```
+
+
+```{r}
+#5  Create a stand alone variable "date" that takes on values of "observation_date"
+#   variable from the goycc data set. Set the mode of the varible to character
+date <- as.character(goycc$observation_date)
+
+#6  Find the range of dates covered in goycc data set by applying range() function
+#   to "date" variable. 
+range(date)
+```
+
+
+
+```{r}
+#7  Create a time series objected called "goyccts" by utilizing goycc dataset and 
+#   ts() function. In this dataset please exclude the first column 
+#   of the goycc dataset. 
+goycc_select <- goycc[,2:4]
+goyccts <- ts(goycc_select, start = c(1971,1,1), end=c(2019,2,1))
+summary(goyccts)
+```
+
+
+```{r}
+#8  Reasign the value of the yen varible from the goyccts data set
+#   by conventing the exchange rate of yen that represents 
+#   the price of 1 US Dollar in terms of Japanese yen to represent 
+#   the price of 1 Yen in terms of US Dollar. 
+#   This way if the number increases it represent appriciation of Yen. 
+#   Hint: Reasign the value of yen variable by taking a reciprocal. 
+
+goycc$yen <- 1/goycc$yen
+goycc_select <- goycc[,2:4]
+goyccts <- ts(goycc_select, start = c(1971,1,1), end=c(2019,2,1),frequency = 12)
+summary(goyccts)
+```
+
+```{r}
+#9  Plot the time series plot of the three assets. Do you see any trend?
+#   Do you see any seasonal component?
+plot(goyccts)
+```
+There is definitely some seasonality.
+
+
+```{r}
+#10 Utilize the aggregate function to plot annual prices of the three assets.
+#   How does this graph differ from the monthly time series plot?
+
+goyccts_agg <- aggregate(goyccts)
+plot(goyccts_agg)
+```
+
+
+
+```{r}
+
+goycc$year <- format(goycc$observation_date, "%Y")
+goycc$seas <- mkseas(x = goycc, width = "DJF")
+goyccts_seas <- aggregate(oil ~ seas + year, data = goycc, mean)
+#11 Find the average summer price of oil for the entire sample.
+summer <- mean((goyccts_seas%>%filter(seas=='JJA'))$oil)
+#12 Find the average winter price of oil for the entire sample.
+winter <- mean((goyccts_seas%>%filter(seas=='DJF'))$oil)
+```
+Summer average price is 37.26 & Winter average price is 34.87
+
+
+
+#13 How does the summer price of oil compare to the winter price of oil.
+#   Please provide your answer in percentages. 
+
+```{r}
+percent <- ((summer-winter)/winter)*100
+```
+Oil proce in summer is 6.85 percent more than winter.
+
+#14 Use window() function to create three stand alone variables 
+#   "gold", "oil", and "yen" that take on values of the "gold", "oil", and "yen" 
+#   variables from the goyccts dataset starting from January of 2005
+```{r}
+jan2005 <- window(goyccts,start=c(2005,1))
+gold <- jan2005[,1]
+oil <- jan2005[,2]
+yen <- jan2005[,3]
+```
+
+
+#15 Use plot() and decompose() functions to generate three graphs that would depict
+#   the observed values, trends, seasonal, and random components for "gold"
+#   "oil" and "yen" variables. Would you choose multiplicative or 
+#   additive decomposition model for each of the variables?
+```{r}
+plot(gold)
+plot(oil)
+plot(yen)
+```
+
+I would use an additive decopmposition fopr each variable since the seasonality does not vary much each year.
+```{r}
+gold_decompose <- decompose(gold,type = c("additive"))
+oil_decompose <- decompose(oil,type = c("additive"))
+yen_decompose <- decompose(yen,type = c("additive"))
+```
+
+
+#16 For each of the variables extract the random component and save 
+#   them as "goldrand", "oilrand", and "yenrand". Moreover, use na.omit()
+#   function to deal with the missing values.
+```{r}
+goldrand <- gold_decompose$random%>%na.omit()
+oilrand <- oil_decompose$random%>%na.omit()
+yenrand <- yen_decompose$random%>%na.omit()
+```
+
+
+
+#17 For the random component of each of the assets, please estimate 
+#   autocorrelation function.Does any of the assets exhibit autocorrelation?
+#   If yes, to what degree?
+#   Keep in mind there are missing values.
+```{r}
+acf(gold)
+acf(oil)
+acf(yen)
+```
+There is significant auto correlation for all the variables.
+
+#18 For all possible pairs of assets please estimate cross-correlation function 
+#   Do any of the variable lead or precede each other?
+#   Could you use any of the varibales to predict values of other variables?
+#   Make sure to use detranded and seasonally adjusted variables. 
+#   ("goldrand", "oilrand", and "yenrand")
+
+```{r}
+ccf(goldrand, oilrand, ylab = "cross-correlation")
+ccf(yenrand, oilrand, ylab = "cross-correlation")
+ccf(goldrand, yenrand, ylab = "cross-correlation")
+```
+
+
+#19 Based on the time series plot of gold, oil, and yen prices, 
+#   there appears to be no systematic trends or seasonal effects. 
+#   Therefore, it is reasonable to use exponential smoothing for these time series.
+#   Estimate alpha, the smoothing parameter for gold, oil and yen. 
+#   What does the value of alpha tell you tell you about the behavior of the mean? 
+#   What is the estimated value of the mean for each asset?
+```{r}
+alpha_gold <- HoltWinters(gold, beta=FALSE, gamma=FALSE)
+alpha_oil <- HoltWinters(oil, beta=FALSE, gamma=FALSE)
+alpha_yen <- HoltWinters(yen, beta=FALSE, gamma=FALSE)
+
+```
+
+
+#20 Use plot() function to generate three graphs that depict observed 
+#   and exponentially smoothed values for each asset.
+```{r}
+plot(alpha_gold)
+plot(alpha_oil)
+plot(alpha_yen)
+```
+
+
+#21 Use window() function to create 3 new variables called 
+#   "goldpre", "oilpre", and "yenpre" that covers the period from January 2005, 
+#   until August 2018. 
+
+```{r}
+pre <- window(goyccts,start=c(2005,1),end=c(2018,8))
+goldpre <- pre[,1]
+oilpre <- pre[,2]
+yenpre <- pre[,3]
+```
+
+
+#22 Use window() function to create 3 new variables called 
+#   goldpost, oilpost, and yenpost that covers the period from September 2018, 
+#   until February 2019.
+```{r}
+post <- window(goyccts,start=c(2018,9),end=c(2019,2))
+goldpost <- post[,1]
+oilpost <- post[,2]
+yenpost <- post[,3]
+```
+
+
+#23 Estimate HoltWinters filter model for each asset, while using only only pre data.
+#   Save each of these estimates as "gold.hw", "oil.hw", and "yen.hw".
+```{r}
+gold.hw <- HoltWinters(goldpre, beta=FALSE, gamma=FALSE)
+oil.hw <- HoltWinters(oilpre, beta=FALSE, gamma=FALSE)
+yen.hw <- HoltWinters(yenpre, beta=FALSE, gamma=FALSE)
+```
+
+
+#24 Use HoltWinters filter estimates generated in#23 and predict() function 
+#   to create a 6 month ahead forecast of the gold, oil, and yen prices. 
+#   Save these forcasted values as "goldforc", "oilforc", and "yenforc".
+```{r}
+goldforc <- predict(gold.hw)
+oilforc <- predict(oil.hw)
+yenforc <- predict(yen.hw)
+```
+
+
+#25 Use ts.plot() function to plot side-by-side post sample prices 
+#   ("goldpost", "oilpost","yenpost") and their forecasted counterparts.
+#   Please designate red color to represent the actual prices, 
+#   and blue doted lines to represent forecasted values. 
+```{r}
+ts.plot(goldforc,goldpost)
+ts.plot(oilforc,oilpost)
+ts.plot(yenforc,yenpost)
+```
+
+
+#26 Please calculate forecast mean percentage error for each assets forecasting model. 
+#   Which asset's forecasting model has the lowest mean percentage error?
+```{r}
+accuracy(goldpost,goldforc,digits=3)
+accuracy(oilpost,oilforc,digits=3)
+accuracy(oilpost,oilforc,digits=3)
+```
+lowest mpe is in gold.
+
+#27 Use gold, oil, and yen variables to estimate HoltWinters model
+#   for each asset. Save these estimates as "goldc.hw", "oilc.hw", and "yenc.hw".
+```{r}
+goldc.hw <- HoltWinters(gold, beta=FALSE, gamma=FALSE)
+oilc.hw <- HoltWinters(oil, beta=FALSE, gamma=FALSE)
+yenc.hw <- HoltWinters(yen, beta=FALSE, gamma=FALSE)
+```
+
+
+#28 Use "goldc.hw", "oilc.hw", and "yenc.hw" models to create an out-of-sample
+#   forecasts to predict the prices of each of the assets for the rest of the 2019.
+#   Save these forecasts as "goldforcos", "oilforcos", "yenforcos".
+#   What is the forecasted price of Gold for November 2019? 
+```{r}
+goldforcos <- predict(goldc.hw)
+oilforcos <- predict(oilc.hw)
+yenforcos <- predict(yenc.hw)
+```
+
+
+#29 Create time series plots for each asset, that combines the actual price data
+#   of each asset and their out-of-sample forecasted values.
+#   Please designate red color to represent the actual prices, 
+#   and blue doted lines to represent forecasted values.
+#   What do you think will happen to the price of each asset by the end of the year?
+```{r}
+ts.plot(goldforcos,goldpost)
+ts.plot(oilforcos,oilpost)
+ts.plot(yenforcos,yenpost)
+```
+
+
+#30 Please calculate percentage between the price of each asset in 
+#   February 2019 and their forecasted December 2019 prices. 
+#   Which asset promises the highest rate of return? 
+```{r}
+
+```
+
+

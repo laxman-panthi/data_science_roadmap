@@ -1,0 +1,39 @@
+# Ignore the 99_archive and scratch directory
+99_archive/
+scratch/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# R / RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*_cache/
+*_files/
+rsconnect/
+
+# Binary / rendered documents & spreadsheets (plain-text sources are tracked instead)
+*.pdf
+*.html
+*.htm
+*.xlsx
+*.xls
+*.doc
+*.docx
+*.pptx
+*.docx
+*.doc

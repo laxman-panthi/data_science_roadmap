@@ -1,0 +1,31 @@
+Source: Presentation.pptx
+============================================================
+
+--- Slide 1 ---
+Study to find relationship between temperature change and co2 emission over time.
+Climate Change Is Not A Hoax?
+- Laxman Panthi
+ANLY 565
+Harrisburg University of Science and Technology
+
+--- Slide 2 ---
+Agenda
+
+--- Slide 3 ---
+Introduction
+
+--- Slide 4 ---
+Dataset
+Dataset from two different sources was combined to create a time series data
+
+--- Slide 5 ---
+Methods
+
+--- Slide 6 ---
+Analysis
+
+--- Slide 7 ---
+Discussion
+
+--- Slide 8 ---
+Thank You

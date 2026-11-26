@@ -1,0 +1,266 @@
+---
+title: "ANLY 565 Assignment 3"
+output:
+  html_document:
+    df_print: paged
+---
+
+```{r}
+#required libraries
+library(readxl)
+library(tidyverse)
+library(forecast)
+library(fGarch)
+library(tseries)
+```
+
+
+#1  Check your working directory
+Not required for notebook.
+
+#2  Set your working directory to "ANLY 580/RScript". 
+Not required for notebook.
+
+#3  Download "ffrategdp.xls" data file and set the "observation_date" 
+#   variable to the date format and the "FEDFUNDS" and "GDPC1" variables to the numeric format.
+#   The "FEDFUNDS" variable represents the effective federal funds rate,
+#   which idicates the interest rate at which depository institutions trade federal funds 
+#   (balances held at Federal Reserve Banks) with each other overnight. 
+#   The "GDPC1" variable represents real gross domestic product.
+```{r}
+ffrategdp <- read_csv("ffrategdp.csv", show_col_types = FALSE)
+ffrategdp$observation_date <- as.Date(ffrategdp$observation_date)
+ffrategdp$FEDFUNDS <- as.numeric(ffrategdp$FEDFUNDS)
+ffrategdp$GDPC1 <- as.numeric(ffrategdp$GDPC1)
+```
+
+
+#4  By using ts() function create a time series object that contains two variables: "FEDFUNDS" and "GDPC1".
+#   Label it as "ffrategdpts".
+```{r}
+date <- ffrategdp$observation_date
+data <- ffrategdp%>%select(FEDFUNDS, GDPC1)
+ffrategdpts <- ts(data,start=c(1954,7),end=c(2019,4), frequency = 4)
+fedratets <- ts(data%>%select(FEDFUNDS),start=c(1954,7),end=c(2019,4), frequency = 4)
+gdpts <- ts(data%>%select(GDPC1),start=c(1954,7),end=c(2019,4), frequency = 4)
+plot(ffrategdpts)
+```
+
+#5  Create two stand alone variables "fedrate" and "gdp" that take on values of the "FEDFUNDS" and "GDPC1"
+#   variables from the "ffrategdpts" data set.
+```{r}
+fedrate <- ffrategdp$FEDFUNDS
+gdp <- ffrategdp$GDPC1
+```
+
+
+#6  When the federal funds rate goes down, the comercial loan interest rates go down too.
+#   This means that people can borrow cheaply and invest in their businesses, 
+#   which will result in higher gross domestic product. 
+#   Therefore, you suspect that the federal funds rate has a negative correlation with GDP.
+#   To test this hypothesis you decide to use lm() function to estimate the coeficients of 
+#   a linear regression model in which "gdp" is a dependent variable and "fedrate" 
+#   is an idependent variable.  
+#   Save the estimated model as gdpfr.lm
+#   Based on the results of this model can you make any conclusions about the nature of the 
+#   relationship between the gdp and the federal funds rate?
+```{r}
+gdpfr.lm <- lm(gdp~fedrate)
+summary(gdpfr.lm)
+```
+The rekationship between the two variables looks significant although the r squared states that only about 15% of variance in the gdp can be explained by the fedrate.
+
+#7  You have suspected that the "gdp" variable may contain a unit root.
+#   By using Augmented Dickey Fuller method test "gdp" variable for the 
+#   the presence of unit root. 
+#   Does "gdp" variable contain a unit root?
+#   Is "gdp" variable stationary?
+```{r}
+adf.test(gdp)
+```
+The p value states the null hypothesis is rejected. There is no unit root and thus the variable is stationary.
+
+#8  By using Augmented Dickey Fuller method test "fedrate" variable for the 
+#   the presence of unit root. 
+#   Does "fedrate" variable contain a unit root?
+#   Is "fedrate" variable stationary?
+```{r}
+adf.test(fedrate)
+```
+The p value states the null hypothesis is rejected. There is no unit root and thus the variable is stationary.
+
+#9  The Phillips-Ouliaris test shows whether there is evidence that the series are
+#   cointegrated, which justifies the use of a regression model. 
+#   Are "gdp" and "fedrate" variables cointegrated?
+#   Is "gdpfr.lm" a suitable model to explore the relationship between "gdp" and "fedrate"?
+```{r}
+po.test(cbind(gdp, fedrate))
+```
+p value is fairly high in this model, the linear regression might not be the best model to compare these.
+
+#10 Create the following 2 new variables:
+#   "gdpgrowth" - that represents quarterly percentage chagne in GDP
+#   "fedratediff" - that represents quarterly difference in the federal funds rate (simple difference)
+#   To each of the varibles add "NA" as the first observation .
+#   This will ensure that the new variables are of the same length as the existing variables.
+```{r}
+gdpgrowth <- 100*(gdpts/lag(gdpts,-1) - 1)
+fedratediff <- fedratets-lag(fedratets,-1)
+```
+
+
+#11  By using ts() and cbind() functions add "gdpgrowth" and "fedratediff" variables 
+#    to the "ffrategdpts" data set. 
+```{r}
+ffrategdpts <- ffrategdpts%>%cbind(gdpgrowth,fedratediff)
+```
+
+
+#12 Use na.omit() function to get rid of the missing values in the "ffrategdpts" data set. 
+#   Save the new data set as "ffrategdptscc". 
+```{r}
+ffrategdptscc <- ffrategdpts%>%na.omit()
+```
+
+
+#13  Create 2 new variables: 
+#    "ggdp" - takes on values of the "gdpgrowth" from the "ffrategdptscc"
+#    "dfrate" - takes on values of the "fedratediff" from the "ffrategdptscc"
+```{r}
+ggdp <- as.numeric(gdpgrowth)
+dfrate <- as.numeric(fedratediff)
+```
+
+
+#14 Use to Augmented Dickey-Fuller test to determine whether "ggdp" and "dfrate"
+#   are statiomary or not. 
+#   Does "ggdp" contain a unit root? Is "ggdp" stationary? 
+#   Does "dfrate" contain a unit root? Is "dfrate" stationary?
+```{r}
+adf.test(ggdp)
+adf.test(dfrate)
+```
+Although not significant, both the variable contain some kind of unit root.
+
+#15 Use lm() function to estimate the coeficients of a linear regression model 
+#   in which "ggdp" is a dependent variable and "dfrate" is as an idependent variable.
+#   Lable these estimates as "ggdp.dfrate.lm".
+#   Based on the findings of the linear regression model what is the nature of the relationship 
+#   between the growth rate of real gdp and difference in federal funds rate?
+```{r}
+ggdp.dfrate.lm <- lm(ggdp~dfrate)
+summary(ggdp.dfrate.lm)
+plot(ggdp.dfrate.lm)
+```
+The relationship is significant and a positive relationship is found between these two variables.
+
+#16 Create a variable called "ggdp.dfrate.lm.resid" that represents the residual series obtained 
+#   from the "ggdp.dfrate.lm" regression
+```{r}
+ggdp.dfrate.lm.resid <- ggdp.dfrate.lm$residuals
+```
+
+
+#17 Constract acf and pacf functions for "ggdp.dfrate.lm.resid".
+#   What can you say about the goodness of the fit of the model?
+```{r}
+acf(ggdp.dfrate.lm.resid)
+pacf(ggdp.dfrate.lm.resid)
+```
+The acf and pacf of this model are not consistentlky significant, the model is fairly well.
+
+#18 Maybe vector autoregression model would prove a better fit. 
+#   Upload "vars" library that contains VAR() function
+```{r}
+library(vars)
+```
+
+
+#19 Estimate a VAR model for the "ggdp" and "dfrate" variables.
+#   In this modelincludes 3 lags of each variable. 
+#   Save the estimates of the var model as "ggdp.dfrate.var"
+```{r}
+ggdp.dfrate.var <- VAR(cbind(ggdp, dfrate), p = 3, type = "trend")
+coef(ggdp.dfrate.var)
+```
+
+
+#20 Use plot() and irf() functions to obtain and plot impulse response functions for each variable.
+#   IRF illustrates the behavior of a variable in response to one standard deviation shock 
+#   in its own value and in the value of the other variable.
+#   Based on the these graph what conclusions can you draw about the nature of the relationship between 
+#   the growth rate of gdp and the differene in federal funds rate? 
+#   Any potential explanations?
+```{r}
+plot(irf(ggdp.dfrate.var))
+```
+
+
+#21 Use resid() function to obtain the residuals from the ggdp equation of the "ggdp.dfrate.var" model.
+#   Save this residual series as "var.ggdp.resid".
+```{r}
+var.ggdp.resid <- resid(ggdp.dfrate.var)[,1]
+```
+
+
+#22 #17 Use resid() function to obtain the residuals from the dfrate equation of the "ggdp.dfrate.var" model.
+#   Save this residual series as "var.dfrate.resid".
+```{r}
+var.dfrate.resid <- resid(ggdp.dfrate.var)[,2]
+```
+
+
+#24 Plot acf and pacf functions for the 'var.ggdp.resid". 
+#   Does "ggdp.dfrate.var" model provide a good fit to explain growth rate of gdp?
+```{r}
+acf(var.ggdp.resid)
+pacf(var.ggdp.resid)
+```
+The model is not great.
+
+#25 Plot acf and pacf functions for the 'var.dfrate.resid". 
+#   Does "ggdp.dfrate.var" model provide a good fit to explain the difference in federal funds rate?
+```{r}
+acf(var.dfrate.resid)
+pacf(var.dfrate.resid)
+```
+the acf and pacf are significant for several lags, i believe the model is good.
+
+#26 Use "ggdp.dfrate.var" model and predict() function to forecast growth rate of gdp and 
+#   change in federal funds rate over the upcoming year. 
+#   Save the predicted values as "VAR.pred"
+```{r}
+VAR.pred <- predict(ggdp.dfrate.var, n.ahead = 4)
+```
+
+
+#27 Use ts() function and VAR.pred forecast to create a new variable "ggdp.pred".
+#   It should contain the forcasted values of the growth rate of gdp over the next 4 quarters.
+```{r}
+ggdp.pred <- ts(VAR.pred$fcst$ggdp[, 1], st = 2020, fr = 4)
+```
+
+
+#28 Use ts() function and VAR.pred forecast to create a new variable "dfrate.pred".
+#   It should contain the prediction of the change in the federal funds rate over the next 4 quarters.
+```{r}
+dfrate.pred <- ts(VAR.pred$fcst$dfrate[, 1], st = 2020, fr = 4)
+```
+
+
+#29 Plot the times series graph of the past growth rates of gdp alongside 
+#   its future forecasted values. Do you expect the gdp to grow over the next 4 quarters?
+#   Is a new recession likely to happen in the coming year?
+```{r}
+ts.plot(cbind(window(gdpgrowth, start = 2019), ggdp.pred), lty = 1:2)
+```
+IT looks like the economy is growing and there will be no recession anytime soon.
+
+#30 Plot the times series graph of the past changes of the federal funds rate alongside 
+#   its future forecasted values. 
+#   Do you expect the federal funds rate to increase over the next 4 quarters?
+#   Should one take out a loan now?
+```{r}
+ts.plot(cbind(window(fedratediff, start = 2019), dfrate.pred), lty = 1:2)
+```
+The rates can increase of the next quarters. It might be a good idea to take out a loan.

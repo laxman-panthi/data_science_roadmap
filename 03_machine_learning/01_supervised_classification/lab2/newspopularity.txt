@@ -1,0 +1,276 @@
+Source: newspopularity.docx
+============================================================
+
+News Popularity Dataset
+
+We load the dataset and select the required variables only.
+
+newsShort <- read_csv("OnlineNewsPopularity.csv")%>%
+  select("n_tokens_title", "n_tokens_content", "n_unique_tokens", "n_non_stop_words", "num_hrefs", "num_imgs", "num_videos", "average_token_length", "num_keywords", "kw_max_max", "global_sentiment_polarity", "avg_positive_polarity", "title_subjectivity", "title_sentiment_polarity", "abs_title_subjectivity", "abs_title_sentiment_polarity", "shares")
+
+Data Pre-Processing
+
+Create a new variable called popular if the share is higher than 1400, 1400 is the median of the shares.
+
+newsShort <- newsShort%>%
+  mutate(popular=if_else((shares >= 1400),1,0))%>%
+  select(-shares)
+newsShort$popular <- as.factor(newsShort$popular)
+glimpse(newsShort)
+
+## Observations: 39,644
+## Variables: 17
+## $ n_tokens_title               <dbl> 12, 9, 9, 9, 13, 10, 8, 12, 11, 1...
+## $ n_tokens_content             <dbl> 219, 255, 211, 531, 1072, 370, 96...
+## $ n_unique_tokens              <dbl> 0.6635945, 0.6047431, 0.5751295, ...
+## $ n_non_stop_words             <dbl> 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+## $ num_hrefs                    <dbl> 4, 3, 3, 9, 19, 2, 21, 20, 2, 4, ...
+## $ num_imgs                     <dbl> 1, 1, 1, 1, 20, 0, 20, 20, 0, 1, ...
+## $ num_videos                   <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, ...
+## $ average_token_length         <dbl> 4.680365, 4.913725, 4.393365, 4.4...
+## $ num_keywords                 <dbl> 5, 4, 6, 7, 7, 9, 10, 9, 7, 5, 8,...
+## $ kw_max_max                   <dbl> 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...
+## $ global_sentiment_polarity    <dbl> 0.09256198, 0.14894781, 0.3233333...
+## $ avg_positive_polarity        <dbl> 0.3786364, 0.2869146, 0.4958333, ...
+## $ title_subjectivity           <dbl> 0.5000000, 0.0000000, 0.0000000, ...
+## $ title_sentiment_polarity     <dbl> -0.1875000, 0.0000000, 0.0000000,...
+## $ abs_title_subjectivity       <dbl> 0.00000000, 0.50000000, 0.5000000...
+## $ abs_title_sentiment_polarity <dbl> 0.1875000, 0.0000000, 0.0000000, ...
+## $ popular                      <fct> 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, ...
+
+news_rand <- newsShort[order(runif(10000)), ]
+set.seed(12345)
+
+#Split the data into training and test datasets
+news_train <- news_rand[1:9000, ]
+news_test <- news_rand[9001:10000, ]
+
+Full Model
+
+nb_model <- naive_bayes(popular ~ ., data=news_train)
+nb_model
+
+## ================================ Naive Bayes ================================= 
+## Call: 
+## naive_bayes.formula(formula = popular ~ ., data = news_train)
+## 
+## A priori probabilities: 
+## 
+##         0         1 
+## 0.4291111 0.5708889 
+## 
+## Tables: 
+##               
+## n_tokens_title        0        1
+##           mean 9.820559 9.695991
+##           sd   1.929249 1.987754
+## 
+##                 
+## n_tokens_content        0        1
+##             mean 452.2315 515.1051
+##             sd   347.1779 450.0206
+## 
+##                
+## n_unique_tokens         0         1
+##            mean 0.5702437 0.5542023
+##            sd   0.1127776 0.1232687
+## 
+##                 
+## n_non_stop_words          0          1
+##             mean 0.99404453 0.99124172
+##             sd   0.07695147 0.09318398
+## 
+##          
+## num_hrefs         0         1
+##      mean  9.147851 10.570650
+##      sd    8.644083 11.540711
+## 
+## # ... and 11 more tables
+
+Create Prediction
+
+news_Pred <- predict(nb_model, newdata = news_test)
+conf_nat <- table(news_Pred, news_test$popular)
+conf_nat
+
+##          
+## news_Pred   0   1
+##         0 329 400
+##         1 101 170
+
+Accuracy <- sum(diag(conf_nat))/sum(conf_nat)*100
+Accuracy
+
+## [1] 49.9
+
+Not great.
+
+Optimization
+
+To optimize the model, we will look how we can remove variables which are correlated with each other and remove the highly correlated ones withoput affecting the model.
+
+newsDataScaled <- scale(news_rand[,0:(ncol(news_rand)-1)], center=TRUE, scale = TRUE)
+m <- cor(newsDataScaled)
+highlycor <- findCorrelation(m, 0.30)
+highlycor
+
+## [1]  3 16  2  4 12 13
+
+These are the indices of the variables that are highly correlated with each other. Below, we run a correlation of these variables with the dependent variables.
+
+#check how the above variables are correlated with the dependent variable
+check <- news_rand%>%select(3,16,2,4,12,13,17)
+check$popular<-as.numeric(check$popular)
+cor(check)
+
+##                              n_unique_tokens abs_title_sentiment_polarity
+## n_unique_tokens                  1.000000000                 -0.004251095
+## abs_title_sentiment_polarity    -0.004251095                  1.000000000
+## n_tokens_content                -0.626662198                  0.011187585
+## n_non_stop_words                 0.417037438                 -0.023983298
+## avg_positive_polarity            0.154500778                  0.140369050
+## title_subjectivity               0.025234677                  0.725455997
+## popular                         -0.062992819                  0.026636966
+##                              n_tokens_content n_non_stop_words
+## n_unique_tokens                  -0.626662198       0.41703744
+## abs_title_sentiment_polarity      0.011187585      -0.02398330
+## n_tokens_content                  1.000000000       0.10552159
+## n_non_stop_words                  0.105521587       1.00000000
+## avg_positive_polarity             0.078679331       0.34982582
+## title_subjectivity               -0.009127765      -0.03605004
+## popular                           0.067211377      -0.01946947
+##                              avg_positive_polarity title_subjectivity
+## n_unique_tokens                        0.154500778        0.025234677
+## abs_title_sentiment_polarity           0.140369050        0.725455997
+## n_tokens_content                       0.078679331       -0.009127765
+## n_non_stop_words                       0.349825816       -0.036050041
+## avg_positive_polarity                  1.000000000        0.081716910
+## title_subjectivity                     0.081716910        1.000000000
+## popular                                0.008526717        0.018061939
+##                                   popular
+## n_unique_tokens              -0.062992819
+## abs_title_sentiment_polarity  0.026636966
+## n_tokens_content              0.067211377
+## n_non_stop_words             -0.019469471
+## avg_positive_polarity         0.008526717
+## title_subjectivity            0.018061939
+## popular                       1.000000000
+
+findCorrelation(m,0.6)
+
+## [1]  3 16  4
+
+Below, we create a filtered dataset by disselecting the varaibles that are highly likely to create high pairwise correlation, applied trial & error basis.
+
+filteredData <- news_rand%>%select(-n_unique_tokens,-n_non_stop_words,-abs_title_sentiment_polarity,-num_keywords)
+filteredTraining <- filteredData[1:750, ]
+filteredTest <- filteredData[751:1000, ]
+
+Optimized Model
+
+Training the Model:
+
+nb_model <- naive_bayes(popular ~ ., data=filteredTraining)
+nb_model
+
+## ================================ Naive Bayes ================================= 
+## Call: 
+## naive_bayes.formula(formula = popular ~ ., data = filteredTraining)
+## 
+## A priori probabilities: 
+## 
+##         0         1 
+## 0.4173333 0.5826667 
+## 
+## Tables: 
+##               
+## n_tokens_title        0        1
+##           mean 9.616613 9.704805
+##           sd   1.903096 2.013099
+## 
+##                 
+## n_tokens_content        0        1
+##             mean 475.8658 524.9130
+##             sd   359.3243 447.9918
+## 
+##          
+## num_hrefs         0         1
+##      mean  9.092652 11.226545
+##      sd    8.875260 11.738411
+## 
+##         
+## num_imgs        0        1
+##     mean 3.539936 3.951945
+##     sd   6.977471 8.279242
+## 
+##           
+## num_videos        0        1
+##       mean 1.300319 1.212815
+##       sd   5.538261 4.883789
+## 
+## # ... and 7 more tables
+
+Evaluating the Model:
+
+filteredTestPred <- predict(nb_model, newdata = filteredTest)
+table(filteredTestPred, filteredTest$popular)
+
+##                 
+## filteredTestPred  0  1
+##                0 86 83
+##                1 26 55
+
+Creating Confusion Matrix:
+
+tab <- table(filteredTestPred, filteredTest$popular)
+caret::confusionMatrix(tab)
+
+## Confusion Matrix and Statistics
+## 
+##                 
+## filteredTestPred  0  1
+##                0 86 83
+##                1 26 55
+##                                           
+##                Accuracy : 0.564           
+##                  95% CI : (0.5001, 0.6264)
+##     No Information Rate : 0.552           
+##     P-Value [Acc > NIR] : 0.3761          
+##                                           
+##                   Kappa : 0.1588          
+##  Mcnemar's Test P-Value : 8.148e-08       
+##                                           
+##             Sensitivity : 0.7679          
+##             Specificity : 0.3986          
+##          Pos Pred Value : 0.5089          
+##          Neg Pred Value : 0.6790          
+##              Prevalence : 0.4480          
+##          Detection Rate : 0.3440          
+##    Detection Prevalence : 0.6760          
+##       Balanced Accuracy : 0.5832          
+##                                           
+##        'Positive' Class : 0               
+##
+
+Calculating Model Accuracy:
+
+conf_nat <- table(filteredTestPred, filteredTest$popular)
+conf_nat
+
+##                 
+## filteredTestPred  0  1
+##                0 86 83
+##                1 26 55
+
+Accuracy <- sum(diag(conf_nat))/sum(conf_nat)*100
+Accuracy
+
+## [1] 56.4
+
+Accuracy is better.
+
+Results & Discussion
+
+We are trying to predict the popularity of the news by using the Naïve Bayes Model. For this assignment, we created a full model with all the variables and the accuracy was only 49.9.
+
+To further better that model, we selected variables based on the correlation between them. Selection was made by taking out highly correlated variables that did not affect the dependent variable. A 56.4 accuracy was achieved with that approach.

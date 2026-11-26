@@ -1,0 +1,369 @@
+---
+title: 'Practical Assignment #2'
+output:
+  html_document:
+    df_print: paged
+---
+
+##1
+###  Check you working directory
+Using R notebooks. Not required.
+
+##2
+###  Set your working directory to "ANLY 580/RScript".
+###  Upload "nlme" library
+```{r,echo=FALSE}
+library(nlme)
+library(readxl)
+library(tidyverse)
+library(forecast)
+```
+
+
+
+##3
+###  Download "trade.xls" data file and set the "date"
+###  variable to the date format and the "trade" variable to
+###  the numeric format. The "trade" variable represents
+###  the Ratio of Exports to Imports for China expressed in percentages.
+```{r}
+data <- read_xls("trade.xls")
+data$date <- as.Date(data$date)
+data$trade <- as.numeric(data$trade)
+```
+
+
+##4
+###  Create two stand alone varibales: "datev" and "tradev".
+###  "datev" variable should represent values of the "date" variable
+###  from the "trade" data set, while, "tradev" variable should represent
+###  values of the "trade" variable from the "trade" data set.
+```{r}
+datev <- data$date
+tradev <- data$trade
+```
+
+
+##5
+###  Use the "datev" variable and the range() function to check the time sample
+###  covered by the "trade" data set. What time period is covered?
+###  What is the frequency of the data?
+```{r}
+range(datev)
+```
+The time period covered is from Jan 1st 1992 and April 1st 2019 with monthly frequency.
+
+
+##6
+###  Transform "tradev" variable from numeric format to the time series format
+###  by using ts() function. Lable the new varibale as "tradets".  
+```{r}
+tradets <- ts(tradev, start = c(1992,1,1), end=c(2019,4,1), frequency = 12)
+summary(tradets)
+```
+
+
+##7
+###  Plot the time series graph of the "tradets"variable.
+###  Please lable all axis correcly, and make sure to lable the graph.
+###  Based on this graph does the Ratio of Exports to Imports for China exhibit a trend?
+###  What about a regular seasonal fluctuation? 
+```{r}
+plot(tradets,xlab="Time Period",ylab="Exports to Import Ratio",main = "Ratio of Exports to Imports for China")
+```
+There is no monotonous trend in the data however it seems to grow over time. There is a fair regular seasonal fluctuation.
+
+##8  
+###  Use "tradets" variable and window() function to create 2 new variables 
+###  called "tradepre", "tradepost". 
+###  The "tradepre" should include all observations for the period 
+###  up until December 2018.(Last observation should be December 2018)
+###  The "tradepost" should include all observations starting from January 2019.
+###  and up until the last month in the dataset.
+```{r}
+tradepre <- window(tradets,end=c(2018,12))
+summary(tradepre)
+```
+
+```{r}
+tradepost <- window(tradets,start=c(2019,1))
+summary(tradepost)
+```
+
+
+##9
+###  Estimate autocorrelation function and partial autocorrelation function for
+###  the "tradepre" variable. Does the trade ratio for China exhibit autocorrelation?
+###  What process can explain this time series (white noise, random walk, AR, etc..)?
+```{r}
+acf(tradepre, plot=TRUE, ylab="auto-correlation")
+```
+There is significant amount of auto correlation in the data in the early observations.
+
+```{r}
+pacf(tradepre, plot=TRUE, ylab="partial auto-correlation")
+```
+
+Partial auto correlation is significant in the first few observations.
+It is exhibiting some form of AR model >> AR(q). More discussion below.
+
+##10 
+###  Estimate AR(q) model for the "tradepre" time series. 
+###  Use ar() function (set aic=FALSE) and rely on the corellologram 
+###  to determine q, the order of the model. Moreover, use maximum liklehood method.
+###  After that, set aic=TRUE and estimate ar() again to see if you have identified 
+###  the order correctly.
+###  Save the estimates as "trade.ar".
+```{r}
+(trade.ar.non.aic <- ar(tradepre,aic=FALSE))
+```
+25 is not the right order since AR is calulated without AIC.
+
+```{r}
+(trade.ar <- ar(tradepre,aic=TRUE))
+summary(trade.ar)
+```
+3 is the order of the AR.
+
+##11 
+###  For each of the AR coeficients estimate 95% confidence interval
+###  To find 95% confidence intervals you need to add and subtract 2
+###  standard deviations of the coefficient estimates. 
+###  Hint you can obtain these standard deviations by applying sqrt()
+###  function to the diagonal elements of the asymptotic-theory variance 
+###  matrix of the coefficient estimates
+```{r}
+trade.lm<-lm(tradepre~time(tradepre))
+confint(trade.lm)
+sqrt(diag(trade.ar$asy.var.coef))
+```
+
+
+##12 
+###  Extract the residuals from the trade.ar model and estimate 
+###  the autocorrelation function. Based on this correlogram would you say 
+###  trade.ar model does a good job of explaining the trade ratio in China?
+```{r}
+acf(trade.ar$resid%>%na.omit())
+```
+Yes, except for the first observation, the model is pretty on point.
+
+##13 
+###  Use trade.ar model and predict() function to creat a 4 period ahead forecast
+###  of the trade ratio in China. Save these predicted values as "trade.ar.forc"
+```{r}
+trade.ar.forc <- predict(trade.ar,n.ahead = 4)
+```
+
+
+##14 
+###  Use ts.plot() function to plot side-by-side actual values of the trade ratio
+###  from January 2019-April 2019 period and their forecasted counterparts. 
+###  (tradepost and trade.ar.forc)
+###  Please designate red color to represent the actual observed values, 
+###  and blue doted lines to represent forecasted values. 
+###  How does the ability to predict future trade ratio depends on the 
+###  time horizon of the forecast?
+```{r}
+ts.plot(trade.ar.forc$pred,tradepost,gpars=list(xlab="year", ylab="Ratio of Exports to Imports", lty=c(3,1)),col=c("blue","red"))
+```
+The predited value is basically smooth on the time horizon compared to the observed values.
+
+##15 
+###  Please calculate forecast's mean absolute percentage error 
+###  for the trade.ar.forc forecasting model. Why is it important to calculate 
+###  mean absolute percentage error rather than mean percentage error?
+```{r}
+accuracy(tradepost,trade.ar.forc$pred,digits=3)
+```
+MAPE is more aggregattable as the negative value are removed and multiple errors are summarized on the same scale.
+
+##16 
+###  Use time() function and tradepre variable to create a variable called "Time".
+```{r}
+Time <- time(tradepre)
+```
+
+
+##17 
+###  Estimate linear regression model by regressing "Time" on "tradepre" variable.
+###  Save this regression model as "trade.lmt". 
+###  By using confint() function calculate 95% confidence intervals for the estimated 
+###  model coeficients.
+###  What can you conclude based on the estimates of the model coeficients?
+###  What is the direction of the time trend?
+```{r}
+trade.lmt <- lm(tradepre~Time)
+summary(trade.lmt)
+```
+
+
+```{r}
+confint(trade.lmt,level = 0.95)
+plot(trade.lmt)
+```
+
+
+
+##18 
+###  By visually inspecting a time series plot of the "tradepre" variable, 
+###  and given the seasonal nature of the trade relationships it is reasonable to assume 
+###  that there are regular seasonal fluctuations in the trade ratio for China. 
+###  Use "tradepre" variable and cycle() function to create a factor variable titled "Seas".
+```{r}
+(Seas <- factor(cycle(tradepre)))
+```
+
+
+##19 
+###  Use lm() function to estimate linear regression model by regressing 
+###  "Time" and "Seas" on "tradepre". Save this regression model as "trade.lmts".
+###  Set the value of the intercept to 0, in order to interpret the 
+###  coeficients of the seasonal dummy variables as seasonal intercepts. 
+###  (Setting intercept to 0 ensures that for each season there is a unique intercept)
+###  What can you conclude based on the estimates of the model coeficients?
+###  What is the direction of the time trend? Is there a seasonal component?
+###  During which month should you expect the trade ratio to be the largest?
+```{r}
+(trade.lmts <- lm(tradepre~0+Time+Seas))
+summary(trade.lmts)
+```
+
+```{r}
+trade.lmts
+```
+
+
+##20 
+###  Extract the residual series from the "trade.lmts" model and save them as 
+###  "trade.lmts.resid". Then, estimate autocorrelation function to check the 
+###  goodness of the fit. What is the value of autocorrelation at lag 1?
+###  What can you conclude based on the correlogram of the residual series?
+```{r}
+(trade.lmts.resid <- trade.lmts$residuals)
+```
+
+
+##21 
+###  Fit linear model by regressing "Time" and "Seas" on "tradepre"
+###  by uzing generalized least squares (gls() fucntion).
+###  Set the value of the intercept to 0, in order to interpret the 
+###  coeficients of the seasonal dummy variables as seasonal intercepts.
+###  Save this model's estimates as "trade.gls".
+```{r}
+(trade.gls <- gls(tradepre~0+Time+Seas))
+summary(trade.gls)
+```
+
+
+##22 
+###  Compute Akaike's An Information Criterion for "trade.lmts" and "trade.gls".
+###  Which model performs better?
+```{r}
+AIC(trade.lmts)
+AIC(trade.gls)
+```
+The AIC is slightly higher in the lmts model, also the lmts shows a very high r-squared value indicating it's a good model as well.
+
+##23 
+###  Create the following new variables: 
+###  "new.Time"- sequence of 4 values starting from 2019 and each number going up by 1/12
+###  "alpha" - assumes value of the Time coeficient from the trade.gls model
+###  "beta" - takes on values of the first, second, third, and fourth seasonal coeficients 
+###           from the trade.gls model.
+```{r}
+(new.Time <- seq(2019, len = 4, by=1/12))
+(alpha <- trade.gls$coefficients[1])
+(beta <- rep(coef(trade.gls),4)[2:5])
+```
+
+
+##24 
+###  By using the forecasting equation of x_(t+1)<-0+alpha*Time_(t+1)+beta
+###  create a 4 period ahead forecast of the trade ratio for China. 
+###  Lable this forecast as "trade.gls.forc"
+```{r}
+trade.gls.forc <- (alpha * new.Time + beta)
+```
+
+
+##25 
+###  Use ts.plot() function to plot side-by-side actual values of the trade ratio
+###  from January 2019-April 2019 period and their forecasted counterparts. 
+###  (tradepost and trade.gls.forecast)
+###  Please designate red color to represent the actual observed values, 
+###  and blue doted lines to represent forecasted values.
+```{r}
+ts.plot(trade.gls.forc,tradepost,gpars=list(xlab="year", ylab="Ratio of Exports to Imports", lty=c(3,1)),col=c("blue","red"))
+```
+
+
+##26 
+###  Please calculate forecast mean absolute percentage error 
+###  for the "trade.gls.forc" forecasting model. Based on the 
+###  forecast's mean absolute percentage error, which of the two models, 
+###  "trade.ar.forc" and trade.gls.forc" performs better?
+```{r}
+accuracy(meanf(trade.gls.forc,h=48), tradepost)
+```
+
+
+##27 
+###  Create a variable called tradepreL, that represents the first lagged value
+###  of the "tradepre" variable. For example tradepreL_t=tradepre_(t-1).
+###  Moreover, transform "tradepreL" variable into a time series object by using ts().
+###  It should cover the same time period as "tradepre".
+```{r}
+tradepreL <- log(tradepre)
+```
+
+
+##28 
+###  Use lm() function to estimate linear regression model by regressing 
+###  "tradepreL", "Time" and "Seas" on "tradepre". 
+###  Set the value of the intercept to 0, in order to interpret the 
+###  coeficients of the seasonal dummy variables as seasonal intercepts.
+###  Save this regression model as "trade.ar.lmts".
+```{r}
+(trade.ar.lmts <- lm(tradepre ~ 0+tradepreL+Time+Seas))
+summary(trade.ar.lmts)
+```
+
+
+##29  
+###   By using new.Time variable, and the following forecasting equation 
+###   x_(t+1)<-0+alpha1*x_t+alpha2*Time_(t+1)+beta 
+###   create the following new variables:
+###  "alpha1" - assumes value of the tradepreL coefiencient from the trade.ar.lmts model 
+###  "alpha2" - assumes value of the Time coeficient from the trade.ar.lmts model
+###  "beta1" - takes on values of the first seasonal coeficient from the trade.ar.lmts.
+###  "beta2" - takes on values of the second seasonal coeficient from the trade.ar.lmts.
+###  "beta3" - takes on values of the third seasonal coeficient from the trade.ar.lmts.
+###  "beta4" - takes on values of the fourth seasonal coeficient from the trade.ar.lmts.
+###  "forc20191" - takes on the forecasted value of the trade ratio for January 2019
+###  "forc20192" - takes on the forecasted value of the trade ratio for February 2019
+###  "forc20193" - takes on the forecasted value of the trade ratio for March 2019
+###  "forc20194" - takes on the forecasted value of the trade ratio for April 2019
+###  "trade.ar.lmts.forc" a vector of four predicted trade ratios.
+```{r}
+(alpha1 <- trade.ar.lmts$coefficients[1])
+(alpha2 <- trade.ar.lmts$coefficients[2])
+(beta1 <- trade.ar.lmts$coefficients[3])
+(beta2 <- trade.ar.lmts$coefficients[4])
+(beta3 <- trade.ar.lmts$coefficients[5])
+(beta4 <- trade.ar.lmts$coefficients[6])
+(trade.ar.lmts.forc <- c(alpha1 * alpha2 * new.Time[1] + beta1,alpha1 * alpha2 * new.Time[2] + beta2,alpha1 * alpha2 * new.Time[3] + beta3,alpha1 * alpha2 * new.Time[4] + beta4))
+ts.plot(trade.ar.lmts.forc,tradepost,gpars=list(xlab="year", ylab="Ratio of Exports to Imports", lty=c(3,1)),col=c("blue","red"))
+
+```
+
+
+##30 
+###  Please calculate forecast mean absolute percentage error 
+###  for the trade.ar.lmts.forc forecasting model.
+###  Which of the following models would you chose to based on this criteria?
+###  Models: trade.ar.forc, trade.gls.forc, and trade.ar.lmts.forc)
+```{r}
+accuracy(meanf(trade.ar.lmts.forc,h=48), tradepost)
+```
+I will go with the AR model for its simplicity and less MAPE.

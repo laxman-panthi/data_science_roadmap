@@ -1,0 +1,444 @@
+---
+title: "Analysis of the percentage change in temperature and carbon emission over time"
+format:
+  html:
+    toc: true
+---
+
+<!-- Reconstructed from finalproject_report.pdf using doc-to-source -->
+Running head: CARBON EMISSION AND TEMPERATURE CHANGE Analysis of the percentage change in temperature and carbon emission over time Laxman Panthi1 1 Harrisburg University of Science and Technology Author Note Correspondence concerning this article should be addressed to Laxman Panthi, Cleveland, OH 44130. E-mail: lpanthi@my.harrisburgu.edu
+
+CARBON EMISSION AND TEMPERATURE CHANGE Analysis of the percentage change in temperature and carbon emission over time
+
+### Introduction
+
+This study deals with the complexity of the time series data in relation to the climate change. Efforts have been made to find relationship between the change in temperature and the co2 emission year over year. The data has been received from datahub.io and selected to make sure we get the right dates. Time series analysis. In various studies, time series analysis has been performed on the climate change data to identify its effect on certain activities like rice yield (Sarker, Alam, & Gow, 2012) and natural phenomenons like sea level rise (Raha, Das, Banerjee, & Mitra, 2012). Time series data itself is used in forecasting, however finding relationship between two different variables is very tedious and there are several methods available for the analysis namely ARMA, ARIMA & SARIMA. Global temperature change. We will look into how the global temperature rise has seen a upward trend over the years. CO2 emission. China is the biggest contributor for the global co2 emission contributing about 29%, whereas United States comes second with 18% of the total emission in 2010. The co2 emission has seen an upward trend after 2010 (Olivier, Peters, & Janssens-Maenhout, 2012). Climate change. As discussed above, the study conducted have found relationship between the rise in temperature and other abnormal phenomenons like less rice yields and rise in sea level. The government efforts especially from high carbon emiting countries like
+
+### Methods
+
+In this study, we are trying to look into the time series dataset, find the general trend of each of the variable and try to find the relationship between the temperature change and
+
+CARBON EMISSION AND TEMPERATURE CHANGE the co2 emission variables.
+
+### Dataset
+
+Two different datasett for the co2 emission by month and temperature change by month was downloaded from the the datahub.io website and loaded. The co2 emission had 727 observation with the data ranging from 1958 through 2018. Summary statistics can be seen below:
+
+```
+##
+Date
+Decimal Date
+Average
+Interpolated
+```
+
+```
+##
+Min.
+:1958-03-01
+Min.
+:1958
+Min.
+:-99.99
+Min.
+:312.7
+```
+
+```
+##
+1st Qu.:1973-04-16
+1st Qu.:1973
+1st Qu.:328.43
+1st Qu.:328.6
+```
+
+```
+##
+Median :1988-06-01
+Median :1988
+Median :351.31
+Median :351.3
+```
+
+```
+##
+Mean
+:1988-05-31
+Mean
+:1988
+Mean
+:349.56
+Mean
+:353.6
+```
+
+```
+##
+3rd Qu.:2003-07-16
+3rd Qu.:2004
+3rd Qu.:375.70
+3rd Qu.:375.7
+```
+
+```
+##
+Max.
+:2018-09-01
+Max.
+:2019
+Max.
+:411.24
+Max.
+:411.2
+```
+
+```
+##
+Trend
+Number of Days
+```
+
+```
+##
+Min.
+:314.6
+Min.
+:-1.00
+```
+
+```
+##
+1st Qu.:329.3
+1st Qu.:-1.00
+```
+
+```
+##
+Median :351.4
+Median :24.00
+```
+
+```
+##
+Mean
+:353.6
+Mean
+:18.34
+```
+
+```
+##
+3rd Qu.:376.1
+3rd Qu.:28.00
+```
+
+```
+##
+Max.
+:409.0
+Max.
+:31.00
+```
+
+The average co2 emission variable contained some missing data (-99), thus the interpolated co2 emission was selected as the variable for analysis. This variable will act as the predictor for this analysis. Also, the temperature change data was collected over a long period of time and thus contained more observation as seen by the summary below:
+
+CARBON EMISSION AND TEMPERATURE CHANGE
+
+```
+##
+Source
+Date
+Mean
+```
+
+```
+##
+Length:3288
+Min.
+:1880-01-06
+Min.
+:-0.78000
+```
+
+```
+##
+Class :character
+1st Qu.:1914-03-29
+1st Qu.:-0.20815
+```
+
+```
+##
+Mode
+:character
+Median :1948-06-21
+Median :-0.03660
+```
+
+```
+##
+Mean
+:1948-06-21
+Mean
+: 0.03659
+```
+
+```
+##
+3rd Qu.:1982-09-13
+3rd Qu.: 0.24000
+```
+
+```
+##
+Max.
+:2016-12-06
+Max.
+: 1.35000
+```
+
+As evident from the summary, the temperature change reading from two sources was listed in the dataset, an average of both the observation was taken to find our response variable.
+
+### Analysis
+
+After preparing the data, we created a time series for the two variables to include data from 1958 through 2016. Preliminary analysis shows the temperature change has weak seasonality as compared to the co2 emission.
+
+CARBON EMISSION AND TEMPERATURE CHANGE
+
+0.0
+
+1.0
+
+temp_ts 1960 1970 1980 1990 2000 2010 co2_ts Time
+
+### climate_ts
+
+Also, the co2 emission seems to have multiplicative seasonality.
+
+CARBON EMISSION AND TEMPERATURE CHANGE Time co2_ts_log 1960 1970 1980 1990 2000 2010
+
+5.75
+
+5.80
+
+5.85
+
+5.90
+
+5.95
+
+6.00
+
+It seems appropriate to use the additive version of the co2 emission variable over the response variable temperature change to create a linear model. These are the results from the linear model.
+
+```
+##
+```
+
+```
+## Call:
+```
+
+```
+## lm(formula = temp_ts ~ co2_ts_log)
+```
+
+```
+##
+```
+
+```
+## Residuals:
+```
+
+```
+##
+Min
+1Q
+Median
+3Q
+Max
+```
+
+```
+## -0.38533 -0.08835 -0.00168
+0.08491
+0.46003
+```
+
+```
+##
+```
+
+```
+## Coefficients:
+```
+
+CARBON EMISSION AND TEMPERATURE CHANGE
+
+```
+##
+Estimate Std. Error t value Pr(>|t|)
+```
+
+```
+## (Intercept) -20.63740
+0.38769
+-53.23
+<2e-16 ***
+```
+
+```
+## co2_ts_log
+3.57372
+0.06614
+54.03
+<2e-16 ***
+```
+
+```
+## ---
+```
+
+```
+## Signif. codes:
+0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+```
+
+```
+##
+```
+
+```
+## Residual standard error: 0.1296 on 704 degrees of freedom
+```
+
+```
+## Multiple R-squared:
+0.8057, Adjusted R-squared:
+0.8054
+```
+
+```
+## F-statistic:
+2919 on 1 and 704 DF,
+p-value: < 2.2e-16
+```
+
+The linear regression model shows a strong positive relationship between the two variables, also 80% of variance of the temperature change can be explained by the co2 emission as evident by the r-squared.
+
+### Model validation
+
+We used traditional method like the residual plot and the auto correlation function to validate the model and found good results.
+
+CARBON EMISSION AND TEMPERATURE CHANGE −0.4 −0.2
+
+0.0
+
+0.2
+
+0.4
+
+Index climattechange.lm.resid The residuals are well distributed over the independent variable indicating that the linear model is a good choice for this analysis. Also, the Augmented Dickey-Fuller test was conducted on both the variables.
+
+```
+##
+```
+
+```
+##
+Augmented Dickey-Fuller Test
+```
+
+```
+##
+```
+
+```
+## data:
+co2_ts
+```
+
+```
+## Dickey-Fuller = -0.38368, Lag order = 8, p-value = 0.9871
+```
+
+```
+## alternative hypothesis: stationary
+```
+
+```
+## Warning in adf.test(temp_ts): p-value smaller than printed p-value
+```
+
+```
+##
+```
+
+CARBON EMISSION AND TEMPERATURE CHANGE
+
+```
+##
+Augmented Dickey-Fuller Test
+```
+
+```
+##
+```
+
+```
+## data:
+temp_ts
+```
+
+```
+## Dickey-Fuller = -5.8351, Lag order = 8, p-value = 0.01
+```
+
+```
+## alternative hypothesis: stationary
+```
+
+The dickey-fuller test shows that the response variable can contain some unit root however the co2 emission variable is fairly stationary. The auto correlation and partial auto correlation functions help us explain the significance of the model.
+
+0.0
+
+0.2
+
+0.4
+
+0.6
+
+0.8
+
+1.0
+
+Lag ACF
+
+### Series  climattechange.lm.resid
+
+CARBON EMISSION AND TEMPERATURE CHANGE
+
+0.0
+
+0.2
+
+0.4
+
+0.6
+
+Lag Partial ACF
+
+### Series  climattechange.lm.resid
+
+The auto correlation function tells us the model is fairly significant. R (Version 3.5.1; R Core Team, 2018) and the R-packages papaja (Version 0.1.0.9942; Aust & Barth, 2020), and tseries (Version 0.10.47; ???) have been used extensively for the analysis and to generate this report.
+
+### Results & Discussion
+
+With this study, the relationship between the temperature change and co2 emission was identified to be positively significant thus indicating that co2 emission is one of the factors of the global temperature increase. Also, the model was validated using several tools and found to be working fairly well.
+
+CARBON EMISSION AND TEMPERATURE CHANGE
+
+### References
+
+Aust, F., & Barth, M. (2020). papaja: Create APA manuscripts with R Markdown. Retrieved from https://github.com/crsh/papaja Olivier, J. G., Peters, J. A., & Janssens-Maenhout, G. (2012). Trends in global co2 emissions 2012 report. Raha, A., Das, S., Banerjee, K., & Mitra, A. (2012). Climate change impacts on indian sunderbans: A time series analysis (1924–2008). Biodiversity and Conservation, 21(5), 1289–1307. R Core Team. (2018). R: A language and environment for statistical computing. Vienna, Austria: R Foundation for Statistical Computing. Retrieved from https://www.R-project.org/ Sarker, M. A. R., Alam, K., & Gow, J. (2012). Exploring the relationship between climate change and rice yield in bangladesh: An analysis of time series data. Agricultural Systems, 112, 11–16.
